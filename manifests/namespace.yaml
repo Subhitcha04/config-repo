@@ -1,0 +1,12 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Namespace
+# A logical partition inside the Kubernetes cluster.
+# All workshop resources live inside the "workshop" namespace.
+# This keeps them isolated from other apps on the same cluster.
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: workshop
+  labels:
+    managed-by: argocd          # Label so Argo CD knows it owns this namespace

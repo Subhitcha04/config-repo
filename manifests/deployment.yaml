@@ -1,0 +1,94 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Deployment
+# Declares the DESIRED STATE of your application.
+# Kubernetes will continuously ensure this state is met.
+#
+# Key fields:
+#   replicas    → how many copies (pods) to run
+#   selector    → which pods this Deployment manages (must match template labels)
+#   template    → the blueprint for each pod
+#   image       → which Docker image to run (CI updates this line automatically)
+#
+# Argo CD watches this file in Git.
+# When CI commits a new image tag here → Argo CD syncs → Kubernetes rolls out.
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitops-demo
+  namespace: workshop
+  labels:
+    app: gitops-demo
+spec:
+  # How many identical pods to keep running at all times
+  # Kubernetes self-heals: if a pod crashes, it creates a new one immediately
+  replicas: 3
+
+  # Selector: tells Kubernetes which pods belong to this Deployment
+  # Must match the labels in spec.template.metadata.labels below
+  selector:
+    matchLabels:
+      app: gitops-demo
+
+  # Rolling Update strategy — zero downtime deployments
+  # maxSurge:       allow 1 extra pod during the update
+  # maxUnavailable: never take down a pod before the new one is healthy
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  # Pod template — the blueprint for every pod this Deployment creates
+  template:
+    metadata:
+      labels:
+        app: gitops-demo           # Must match selector.matchLabels above
+    spec:
+      containers:
+        - name: gitops-demo
+          # ── THIS LINE IS UPDATED BY CI (GitHub Actions) ──────────────────
+          # CI replaces this with: yourusername/gitops-demo-app:sha-abc123
+          # Argo CD detects the change → triggers rolling update
+          image: Subhitcha/gitops-demo-app:latest
+          # ─────────────────────────────────────────────────────────────────
+
+          ports:
+            - containerPort: 3000  # Must match the port your app listens on
+
+          # Environment variables passed into the container
+          env:
+            - name: PORT
+              value: "3000"
+            - name: APP_VERSION
+              value: "workshop-demo"
+
+          # Resource limits — prevent a single pod from eating all node memory
+          resources:
+            requests:
+              cpu: "100m"          # 0.1 CPU cores minimum guaranteed
+              memory: "128Mi"      # 128 MB RAM minimum guaranteed
+            limits:
+              cpu: "500m"          # 0.5 CPU cores maximum allowed
+              memory: "256Mi"      # 256 MB RAM maximum allowed
+
+          # Liveness probe — Kubernetes restarts the pod if this fails
+          # Checks /health every 10 seconds; 3 failures = pod is restarted
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+
+          # Readiness probe — pod only receives traffic after this passes
+          # This is what makes Rolling Updates zero-downtime:
+          # Old pod stays alive until new pod passes this check
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            failureThreshold: 3

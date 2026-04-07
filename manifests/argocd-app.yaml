@@ -1,0 +1,54 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Argo CD Application
+# This is the "registration form" you give Argo CD.
+# It tells Argo CD:
+#   - WHICH Git repo to watch (source)
+#   - WHICH folder inside that repo contains the manifests (path)
+#   - WHICH cluster and namespace to deploy into (destination)
+#   - HOW to sync (automated = auto-deploy on every commit)
+#
+# Apply this with:  kubectl apply -f argocd-app.yaml -n argocd
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitops-demo
+  namespace: argocd           # Argo CD Application objects always live in argocd namespace
+  labels:
+    app: gitops-demo
+spec:
+  # Which Argo CD project this app belongs to (default = no restrictions)
+  project: default
+
+  # ── SOURCE: where to pull the desired state from ──────────────────────────
+  source:
+    # Your config-repo URL — replace with your actual GitHub repo
+    repoURL: https://github.com/Subhitcha04/config-repo.git
+
+    # Git branch to watch
+    targetRevision: main
+
+    # Folder inside the repo that contains your Kubernetes manifests
+    path: manifests
+
+  # ── DESTINATION: where to deploy ─────────────────────────────────────────
+  destination:
+    # kubernetes.default.svc = the cluster Argo CD itself is running in
+    server: https://kubernetes.default.svc
+
+    # Namespace to deploy into — must exist (created by namespace.yaml)
+    namespace: workshop
+
+  # ── SYNC POLICY: how Argo CD should handle changes ────────────────────────
+  syncPolicy:
+    automated:
+      # prune: true  → delete resources in cluster that were removed from Git
+      prune: true
+
+      # selfHeal: true → revert any manual cluster edits back to what Git says
+      # This is the security guard feature — try kubectl edit and watch it revert
+      selfHeal: true
+
+    syncOptions:
+      # Create namespace if it doesn't exist yet
+      - CreateNamespace=true
